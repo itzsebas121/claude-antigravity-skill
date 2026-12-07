@@ -28,7 +28,7 @@ Tested with agy 1.5.25 on Windows 11. It may work on macOS/Linux with `pwsh`, bu
 ## Install
 
 ```powershell
-git clone https://github.com/<your-user>/claude-antigravity-skill
+git clone https://github.com/itzsebas121/claude-antigravity-skill
 cd claude-antigravity-skill
 pwsh -NoProfile -File install.ps1
 ```

@@ -38,7 +38,7 @@ Probado con agy 1.5.25 en Windows 11. Es posible que funcione en macOS/Linux con
 ## Instalación
 
 ```powershell
-git clone https://github.com/<tu-usuario>/claude-antigravity-skill
+git clone https://github.com/itzsebas121/claude-antigravity-skill
 cd claude-antigravity-skill
 pwsh -NoProfile -File install.ps1
 ```
