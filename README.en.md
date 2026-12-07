@@ -18,19 +18,33 @@ Several skills and MCP servers for `agy` already exist. This one focuses on what
 
 ## Requirements
 
-- Windows 10/11 with **PowerShell 7+** (`winget install Microsoft.PowerShell`).
-- **Antigravity CLI** (`agy`), signed in: run `agy` once interactively. Check with `agy usage`.
-- A Google AI plan that includes the models you want.
-- **Claude Code**.
+`install.ps1` checks each one and offers to install what is missing:
+
+- **PowerShell 7** (`pwsh`): installed with winget (Windows asks for admin permission).
+- **Antigravity CLI** (`agy`): installed with [Google's official installer](https://antigravity.google/docs/cli/install) (SHA-512 verified, per-user).
+- **Antigravity sign-in**: the installer opens `agy` so you sign in with Google in the browser; you do the sign-in.
+- **A Google AI plan** with the models you want: not installable; the setup shows how many models you have.
+- **Git** (optional, for diffs): installed with winget.
+- **Claude Code**: desktop app or CLI; pass `-InstallClaudeCli` to install the CLI.
 
 Tested with agy 1.5.25 on Windows 11. It may work on macOS/Linux with `pwsh`, but this is untested.
 
 ## Install
 
+Works in the built-in Windows PowerShell 5.1; nothing to install first:
+
 ```powershell
 git clone https://github.com/itzsebas121/claude-antigravity-skill
 cd claude-antigravity-skill
-pwsh -NoProfile -File install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
+```
+
+Options: `-Yes` (install without asking), `-SkipSetup` (only copy the skill), `-Project <path>` (install for one project), `-InstallClaudeCli`.
+
+Check requirements without installing anything:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\.claude\skills\antigravity\setup.ps1" -Check
 ```
 
 ## Usage

@@ -28,22 +28,44 @@ Ya existen varias skills y servidores MCP para `agy`. Esta se enfoca en lo que n
 
 ## Requisitos
 
-- Windows 10/11 con **PowerShell 7+** (`winget install Microsoft.PowerShell`).
-- **Antigravity CLI** (`agy`) instalada y con sesión iniciada: ejecuta `agy` una vez de forma interactiva. Comprueba con `agy usage`.
-- Un plan de Google AI que incluya los modelos que quieras usar.
-- **Claude Code**.
+| Requisito | ¿Lo instala `install.ps1`? |
+|---|---|
+| Windows 10/11 | — |
+| PowerShell 7 (`pwsh`) | Sí, con winget. Windows te pedirá permiso de administrador |
+| Antigravity CLI (`agy`) | Sí, con el [instalador oficial de Google](https://antigravity.google/docs/cli/install) (verifica SHA-512, solo para tu usuario) |
+| Sesión de Antigravity | Abre `agy` para que inicies sesión con Google en el navegador; el inicio de sesión lo haces tú |
+| Plan de Google AI con los modelos | No: depende de tu suscripción. El setup te muestra cuántos modelos tienes |
+| Git (opcional, para ver el diff) | Sí, con winget |
+| Claude Code | App de escritorio o CLI. La CLI se instala con `-InstallClaudeCli` ([instalador oficial](https://code.claude.com)) |
 
 Probado con agy 1.5.25 en Windows 11. Es posible que funcione en macOS/Linux con `pwsh`, pero no está probado.
 
 ## Instalación
 
+Funciona en la PowerShell que trae Windows (5.1); no necesitas instalar nada antes:
+
 ```powershell
 git clone https://github.com/itzsebas121/claude-antigravity-skill
 cd claude-antigravity-skill
-pwsh -NoProfile -File install.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
 ```
 
-Esto copia `skills/antigravity/` a `~/.claude/skills/antigravity/`. Para un solo proyecto: `pwsh -NoProfile -File install.ps1 -Project D:\code\mi-app`.
+El instalador revisa cada requisito, te pregunta antes de instalar lo que falte y copia `skills/antigravity/` a `~/.claude/skills/antigravity/`.
+
+| Opción | Efecto |
+|---|---|
+| `-Yes` | Instala lo que falte sin preguntar |
+| `-SkipSetup` | Solo copia la skill |
+| `-Project D:\code\mi-app` | Instala la skill solo para ese proyecto |
+| `-InstallClaudeCli` | Instala también la CLI de Claude Code |
+
+Para revisar los requisitos sin instalar nada:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME\.claude\skills\antigravity\setup.ps1" -Check
+```
+
+Si usas la skill sin haber corrido el instalador, Claude ejecuta ese mismo `setup.ps1`, te dice qué falta y lo instala si le das permiso.
 
 ## Uso
 

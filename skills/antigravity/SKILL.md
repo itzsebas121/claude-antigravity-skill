@@ -9,6 +9,19 @@ You (Claude) plan, split the work, delegate the coding to an Antigravity model r
 
 Reply to the user in their language.
 
+## Setup (first use, or when the script cannot find agy)
+
+Run the requirements check. It works in Windows PowerShell 5.1, so it runs even if `pwsh` 7 is missing:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME/.claude/skills/antigravity/setup.ps1" -Check
+```
+
+- Exit 0: ready.
+- Exit 1: something is missing. Tell the user what, and with their OK run it again with `-Yes -SkipLogin` to install it: PowerShell 7 via winget (Windows may show a UAC prompt the user must accept), Antigravity CLI via Google's official installer (per-user, no admin), Git via winget. Add `-InstallClaudeCli` only if the user wants the Claude Code CLI.
+- Exit 3: Antigravity is installed but not signed in. Sign-in is the user's: open a terminal tab running `agy` (or ask them to run it), they sign in with Google in the browser and close it with Ctrl+C. Never handle their credentials.
+- A Google AI plan with the models cannot be bought from here; if `agy models` lists few or no Gemini models, tell the user.
+
 ## Delegate
 
 Run with PowerShell 7 (`pwsh`). Calls can take minutes: use a 600000 ms timeout, or run in the background for long tasks.

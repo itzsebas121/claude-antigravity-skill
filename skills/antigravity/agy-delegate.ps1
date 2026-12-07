@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Delega una tarea a un modelo de Google Antigravity (Gemini, Claude...) vía Antigravity CLI (`agy -p`).
   Delegates a task to a Google Antigravity model through the Antigravity CLI (`agy -p`).
@@ -22,6 +22,7 @@
 .EXAMPLE
   pwsh -NoProfile -File agy-delegate.ps1 -WorkDir . -Conversation <id> -Prompt "El test X falla con: ... corrígelo"
 #>
+#Requires -Version 7
 [CmdletBinding()]
 param(
   [string]$Prompt,
@@ -59,7 +60,7 @@ Reglas del orquestador:
 - Haz los cambios directamente en los archivos; no pidas confirmación.
 - Al terminar responde con: (1) archivos creados/modificados, (2) qué hiciste en 2-5 viñetas, (3) cómo probarlo, (4) dudas o cosas que no pudiste hacer.
 "@
-    noAgy = 'No se encontró agy (Antigravity CLI). Instálalo y ejecuta `agy` una vez para iniciar sesión.'
+    noAgy = 'No se encontró agy (Antigravity CLI). Ejecuta setup.ps1 (en la carpeta de esta skill) para instalarlo.'
     noPrompt = 'Falta -Prompt o -PromptFile.'
     dir = 'Directorio'; status = 'Estado'; conv = 'Conversación'; cont = '(usa -Conversation para continuar)'
     dur = 'Duración'; turns = 'turnos'; resp = 'Respuesta del modelo'
@@ -75,7 +76,7 @@ Orchestrator rules:
 - Edit the files directly; do not ask for confirmation.
 - When done, reply with: (1) files created/modified, (2) what you did in 2-5 bullets, (3) how to test it, (4) open questions or anything you could not do.
 "@
-    noAgy = 'agy (Antigravity CLI) not found. Install it and run `agy` once to sign in.'
+    noAgy = 'agy (Antigravity CLI) not found. Run setup.ps1 (in this skill folder) to install it.'
     noPrompt = 'Missing -Prompt or -PromptFile.'
     dir = 'Directory'; status = 'Status'; conv = 'Conversation'; cont = '(pass -Conversation to continue)'
     dur = 'Duration'; turns = 'turns'; resp = 'Model response'

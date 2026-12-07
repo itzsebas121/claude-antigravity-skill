@@ -1,4 +1,4 @@
-<#
+﻿<#
 .SYNOPSIS
   Prueba de humo de punta a punta: crea un repo temporal, delega una tarea pequeña y verifica con `node --test`.
   End-to-end smoke test. Uses a little of your Antigravity quota.
