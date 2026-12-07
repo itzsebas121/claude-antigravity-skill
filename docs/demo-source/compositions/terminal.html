@@ -1,0 +1,96 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: "JetBrains Mono", monospace; }
+    #t-window {
+      position: absolute;
+      left: 140px; top: 190px; width: 1640px; height: 800px;
+      background: #0f1428;
+      border: 2px solid #2b3358;
+      border-radius: 22px;
+      box-shadow: 0 40px 120px rgba(0, 0, 0, 0.55);
+      overflow: hidden;
+    }
+    #t-bar {
+      position: absolute; left: 0; top: 0; right: 0; height: 64px;
+      background: #161c36; border-bottom: 2px solid #232a4b;
+    }
+    .t-dot { position: absolute; top: 22px; width: 20px; height: 20px; border-radius: 50%; }
+    #t-dot1 { left: 26px; background: #ff5f57; }
+    #t-dot2 { left: 58px; background: #febc2e; }
+    #t-dot3 { left: 90px; background: #28c840; }
+    #t-title {
+      position: absolute; left: 0; right: 0; top: 17px; text-align: center;
+      font-family: "Inter", sans-serif; font-size: 28px; color: #8b93b0;
+    }
+    .t-line {
+      position: absolute; left: 60px; right: 60px;
+      font-size: 40px; line-height: 58px; color: #e8ecf5; white-space: nowrap;
+    }
+    #t-prompt { top: 120px; }
+    #t-prompt-mark { color: #7c8cff; }
+    #t-typed { display: inline-block; }
+    #t-deleg { top: 245px; color: #e8ecf5; }
+    .t-bullet { color: #5ee7ff; }
+    .t-dim { color: #8b93b0; }
+    #t-report {
+      top: 335px; left: 104px; right: 60px; font-size: 34px; line-height: 52px; white-space: normal;
+      background: #0b1022; border: 2px solid #253056; border-left: 6px solid #4ade80;
+      border-radius: 12px; padding: 18px 26px;
+    }
+    .t-ok { color: #4ade80; font-weight: 700; }
+    .t-cyan { color: #5ee7ff; }
+    #t-done { top: 560px; white-space: normal; }
+    #t-badge {
+      position: absolute; right: 60px; bottom: 44px;
+      font-family: "Inter", sans-serif; font-size: 28px; color: #8b93b0;
+    }
+    #t-badge b { color: #5ee7ff; font-weight: 700; }
+    #t-head {
+      position: absolute; left: 0; right: 0; top: 72px; text-align: center;
+      font-family: "Inter", sans-serif; font-size: 52px; font-weight: 700; color: #e8ecf5; letter-spacing: -0.02em;
+    }
+    #t-head span { color: #5ee7ff; }
+  </style>
+  <div id="root" data-composition-id="terminal" data-width="1920" data-height="1080">
+    <div id="t-head" class="clip" data-start="0" data-duration="11" data-track-index="1">Just ask. Claude picks the model: <span>Gemini or Claude</span>.</div>
+    <div id="t-window" class="clip" data-start="0" data-duration="11" data-track-index="0">
+      <div id="t-bar">
+        <div id="t-dot1" class="t-dot"></div>
+        <div id="t-dot2" class="t-dot"></div>
+        <div id="t-dot3" class="t-dot"></div>
+        <div id="t-title">Claude Code · ~/my-app</div>
+      </div>
+      <div id="t-prompt" class="t-line">
+        <span id="t-prompt-mark">&gt; </span><span id="t-typed">Add an add(a, b) helper with node:test tests</span>
+      </div>
+      <div id="t-deleg" class="t-line">
+        <span class="t-bullet">●</span> Delegating to Antigravity <span class="t-dim">·</span> <span class="t-cyan">Gemini 4 Hydrogen</span> <span class="t-dim">(quick)</span>
+      </div>
+      <div id="t-report" class="t-line">
+        <span class="t-ok">ANTIGRAVITY OK</span> <span class="t-dim">·</span> gemini-4-hydrogen-medium <span class="t-dim">· 22s · 26402 tok ·</span><br />
+        Files: add.js, add.test.js <span class="t-dim">·</span> <span class="t-ok">verify OK</span>
+      </div>
+      <div id="t-done" class="t-line">
+        <span class="t-bullet">●</span> Done. I re-ran <span class="t-cyan">node --test</span> myself: <span class="t-ok">2/2 pass</span>.
+      </div>
+      <div id="t-badge">delegated with <b>antigravity</b> plugin</div>
+    </div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    // window in
+    // typewriter: reveal the request character by character (45 chars)
+    tl.fromTo("#t-typed", { clipPath: "inset(0 100% 0 0)" }, { clipPath: "inset(0 0% 0 0)", duration: 2.2, ease: "steps(45)" }, 0.3);
+    // Claude decides and delegates
+    tl.fromTo("#t-deleg", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.35, ease: "power3.out" }, 3.2);
+    // report arrives
+    tl.fromTo("#t-report", { opacity: 0, y: 24 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 5.0);
+    // Claude verifies
+    tl.fromTo("#t-done", { opacity: 0, y: 14 }, { opacity: 1, y: 0, duration: 0.4, ease: "power3.out" }, 6.6);
+    tl.fromTo("#t-badge", { opacity: 0 }, { opacity: 1, duration: 0.5 }, 7.6);
+    // hand-off to outro
+    tl.to("#t-window", { opacity: 0, duration: 0.4, ease: "power2.in" }, 10.5);
+    tl.to("#t-head", { opacity: 0, duration: 0.4, ease: "power2.in" }, 10.5);
+    window.__timelines["terminal"] = tl;
+  </script>
+</template>

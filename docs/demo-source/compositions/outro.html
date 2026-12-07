@@ -1,0 +1,33 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; font-family: "Inter", sans-serif; }
+    #o-icon { position: absolute; left: 860px; top: 180px; width: 200px; height: 200px; border-radius: 40px; }
+    #o-title {
+      position: absolute; left: 0; right: 0; top: 420px; text-align: center;
+      font-size: 64px; font-weight: 700; color: #e8ecf5; letter-spacing: -0.02em;
+    }
+    #o-sub {
+      position: absolute; left: 0; right: 0; top: 510px; text-align: center;
+      font-size: 34px; color: #8b93b0;
+    }
+    #o-cmd {
+      position: absolute; left: 130px; right: 130px; top: 640px; text-align: center; white-space: nowrap;
+      font-family: "JetBrains Mono", monospace; font-size: 34px; color: #5ee7ff;
+      background: #0f1428; border: 2px solid #2b3358; border-radius: 16px; padding: 26px 20px;
+    }
+  </style>
+  <div id="root" data-composition-id="outro" data-width="1920" data-height="1080">
+    <img id="o-icon" class="clip" src="assets/icon.png" data-start="0" data-duration="4" data-track-index="0" alt="" />
+    <div id="o-title" class="clip" data-start="0" data-duration="4" data-track-index="1">Claude orchestrates. Gemini writes the code.</div>
+    <div id="o-sub" class="clip" data-start="0" data-duration="4" data-track-index="2">Auto-routing · live model catalog · verified one-line reports</div>
+    <div id="o-cmd" class="clip" data-start="0" data-duration="4" data-track-index="3">/plugin install antigravity --marketplace itzsebas121/claude-antigravity-skill</div>
+  </div>
+  <script>
+    const tl = gsap.timeline({ paused: true });
+    tl.fromTo("#o-icon", { opacity: 0, scale: 0.85 }, { opacity: 1, scale: 1, duration: 0.5, ease: "back.out(1.6)" }, 0.05);
+    tl.fromTo("#o-title", { opacity: 0, y: 20 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.3);
+    tl.fromTo("#o-sub", { opacity: 0 }, { opacity: 1, duration: 0.45 }, 0.6);
+    tl.fromTo("#o-cmd", { opacity: 0, y: 16 }, { opacity: 1, y: 0, duration: 0.45, ease: "power3.out" }, 0.9);
+    window.__timelines["outro"] = tl;
+  </script>
+</template>
