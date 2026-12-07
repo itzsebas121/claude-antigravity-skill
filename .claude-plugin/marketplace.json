@@ -7,7 +7,7 @@
       "name": "antigravity",
       "source": "./",
       "description": "Claude orchestrates, Google Antigravity models write the code: automatic routing, live model catalog, verified one-line or short reports.",
-      "version": "2.1.0",
+      "version": "2.2.0",
       "category": "development",
       "tags": ["antigravity", "gemini", "agy", "delegation"]
     }
