@@ -29,7 +29,7 @@
   pwsh -NoProfile -File agy-delegate.ps1 -Stats
 #>
 #Requires -Version 7
-[CmdletBinding()]
+[CmdletBinding(PositionalBinding = $false)]
 param(
   [string]$Prompt,
   [string]$PromptFile,
@@ -148,7 +148,7 @@ $T = @{
     rules = @"
 ---
 Reglas del orquestador (obligatorias):
-- Directorio de trabajo: {0}. No toques nada fuera de él.
+- Directorio de trabajo: {0}. No toques nada fuera de él. Ejecuta cada comando de terminal con ese directorio como cwd.
 - Ejecuta la tarea ahora; no pidas confirmación ni te quedes en un plan.
 - Comandos de terminal permitidos (cualquier otro se deniega y DESCARTA tu respuesta, no lo intentes): {1}
 - Un comando por llamada: sin encadenar (; && ||), sin pipes, sin redirecciones, sin cd, sin node -e / python -c, sin servidores, sin modo watch, sin tareas en segundo plano.
@@ -176,7 +176,7 @@ Reglas del orquestador (obligatorias):
     rules = @"
 ---
 Orchestrator rules (mandatory):
-- Working directory: {0}. Do not touch anything outside it.
+- Working directory: {0}. Do not touch anything outside it. Run every terminal command with that directory as its cwd.
 - Do the task now; do not ask for confirmation or stop at a plan.
 - Allowed terminal commands (anything else is denied and DISCARDS your answer, do not try): {1}
 - One command per call: no chaining (; && ||), no pipes, no redirects, no cd, no node -e / python -c, no servers, no watch mode, no background tasks.
@@ -432,6 +432,9 @@ $convFile = Join-Path $Cache "conv-$convKey.txt"
 if ($Continue -and -not $Conversation -and (Test-Path $convFile)) { $Conversation = (Get-Content -Raw $convFile).Trim() }
 
 # Permisos de esta llamada
+# Desde `pwsh -File`, -AddAllow 'a','b' llega como un solo texto "a,b": separar por comas.
+if ($AllowCommands) { $AllowCommands = @($AllowCommands -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
+if ($AddAllow) { $AddAllow = @($AddAllow -split ',' | ForEach-Object { $_.Trim() } | Where-Object { $_ }) }
 $allowList = if ($AllowCommands) { $AllowCommands } elseif ($ReadOnly) { $ReadOnlyAllow } else { $DefaultAllow + $ReadOnlyAllow }
 if ($AddAllow) { $allowList += $AddAllow }
 $alts = ($allowList | Select-Object -Unique | ForEach-Object { [regex]::Escape($_) -replace '\\ ', ' ' }) -join '|'
@@ -444,6 +447,7 @@ $settingsFile = Join-Path $RunDir 'settings.json'
 @{ permissions = $perm } | ConvertTo-Json -Depth 5 | Set-Content -Encoding UTF8 $settingsFile
 
 # Contexto pre-capturado a archivos (idea: delphium226 --context + --add-dir)
+$needRunDir = $false
 $ctxNote = ''
 $i = 0
 foreach ($c in $Context) {
@@ -452,6 +456,7 @@ foreach ($c in $Context) {
   $r = Invoke-Native (Get-Process -Id $PID).Path @('-NoProfile', '-Command', $c) $WorkDir 120
   Set-Content -Encoding UTF8 $cf ("# $c`n" + $r.Out + $r.Err)
   $ctxNote += "`n- $c -> $cf"
+  $needRunDir = $true
 }
 
 # Prompt
@@ -463,6 +468,7 @@ Set-Content -Encoding UTF8 (Join-Path $RunDir 'prompt.md') $fullPrompt
 # Windows limita la línea de comandos a ~32k caracteres: los prompts largos van por archivo (delphium226)
 $promptArg = $fullPrompt
 if ($fullPrompt.Length -gt 20000) {
+  $needRunDir = $true
   $promptArg = "Read your complete task from the file $(Join-Path $RunDir 'prompt.md') and follow it exactly."
 }
 
@@ -470,7 +476,10 @@ $schemaFile = Join-Path $PSScriptRoot 'report.schema.json'
 function New-AgyArgs([string]$text, [string]$conv) {
   $a = @('-p', $text, '--model', $Model, '--mode', 'accept-edits', '--output-format', 'json',
     '--print-timeout', "$([Math]::Max(1, $TimeoutMin * 60 - 30))s", '--settings', $settingsFile,
-    '--json-schema', $schemaFile, '--disable-slash-commands', '--add-dir', $RunDir)
+    '--json-schema', $schemaFile, '--disable-slash-commands')
+  # --add-dir solo cuando el modelo debe leer archivos de la ejecución: agy puede tomar ese
+  # directorio como cwd de los comandos (visto en agy 1.5.25), y los comandos deben correr en -WorkDir.
+  if ($script:needRunDir) { $a += @('--add-dir', $RunDir) }
   if ($conv) { $a += @('--conversation', $conv) }
   if ($SkipPermissions) { $a += '--dangerously-skip-permissions' }
   if ($Sandbox) { $a += '--sandbox' }

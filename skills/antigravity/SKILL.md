@@ -31,7 +31,7 @@ Timeout per call is 9 min by default (fits the 10-min tool cap); for longer work
 
 `-Models` prints the live catalog (agy models grouped by family, quota left, which model each `-Kind` picks now, Claude subagent aliases); `-Refresh` skips the cache.
 
-Other options: `-Model <id>` (validated against `agy models`), `-Context "git diff"` (runs the command and hands the output to the model as a file: cheap reviews), `-ReadOnly`, `-Continue` (resume this folder's last conversation: only for short fix-ups, it costs about 2x tokens), `-AddAllow "make"` (extra terminal commands), `-Report line|short|full` (line = one line when OK, the short report if anything fails; full adds the model's answer; `-Full` = full), `-Lang en`, `-Stats` (success rate and tokens per model). Saved defaults: `-Set report=line`, `-Set lang=en`, `-Set auto=off` (stops the routing note).
+Other options: `-Model <id>` (validated against `agy models`), `-Context "git diff"` (runs the command and hands the output to the model as a file: cheap reviews), `-ReadOnly`, `-Continue` (resume this folder's last conversation: only for short fix-ups, it costs about 2x tokens), `-AddAllow "make,git add"` (extra terminal commands, one comma-separated string), `-Report line|short|full` (line = one line when OK, the short report if anything fails; full adds the model's answer; `-Full` = full), `-Lang en`, `-Stats` (success rate and tokens per model). Saved defaults: `-Set report=line`, `-Set lang=en`, `-Set auto=off` (stops the routing note).
 
 ## Read the result
 
