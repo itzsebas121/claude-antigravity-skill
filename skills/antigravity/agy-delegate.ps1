@@ -47,18 +47,25 @@ param(
   [string[]]$AllowCommands,
   [string[]]$AddAllow,
   [int]$MaxChars = 4000,
+  [ValidateSet('line', 'short', 'full', '')]
+  [string]$Report = '',
   [switch]$Full,
   [switch]$NoRecover,
   [switch]$SkipQuotaCheck,
-  [ValidateSet('es', 'en')]
-  [string]$Lang = 'es',
+  [ValidateSet('es', 'en', '')]
+  [string]$Lang = '',
   [switch]$SkipPermissions,
   [switch]$Sandbox,
-  [switch]$Stats
+  [switch]$Stats,
+  [switch]$Models,
+  [switch]$Hook,
+  [switch]$Refresh,
+  [string[]]$Set
 )
 
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
+function Write-Fail([string]$m) { [Console]::Error.WriteLine($m) }
 
 # ---------------------------------------------------------------------------
 # Configuración
@@ -67,18 +74,44 @@ $State = Join-Path $HOME '.claude/antigravity'
 $Cache = Join-Path $State 'cache'
 $Runs  = Join-Path $State 'runs'
 $UsageLog = Join-Path $State 'usage.jsonl'
+$ConfigFile = Join-Path $State 'config.json'
 New-Item -ItemType Directory -Force $Cache, $Runs | Out-Null
 
-# Escalera de modelos por tipo de tarea; se usa el primero disponible en `agy models`.
+# Preferencias persistentes: -Set report=line, -Set lang=en, -Set auto=off
+$Defaults = [ordered]@{ report = 'short'; lang = 'es'; auto = 'on' }
+$Allowed = @{ report = 'line', 'short', 'full'; lang = 'es', 'en'; auto = 'on', 'off' }
+$Cfg = [ordered]@{}
+foreach ($k in $Defaults.Keys) { $Cfg[$k] = $Defaults[$k] }
+if (Test-Path $ConfigFile) {
+  try { (Get-Content -Raw $ConfigFile | ConvertFrom-Json).PSObject.Properties | ForEach-Object { if ($Defaults.Contains($_.Name)) { $Cfg[$_.Name] = "$($_.Value)" } } } catch { }
+}
+if ($Set) {
+  foreach ($kv in ($Set -split ",")) {
+    $k, $v = ($kv -split '=', 2) | ForEach-Object { $_.Trim().ToLowerInvariant() }
+    if (-not $Allowed.ContainsKey($k) -or $v -notin $Allowed[$k]) {
+      Write-Fail "-Set $kv : valid: $(($Allowed.Keys | ForEach-Object { "$_=$($Allowed[$_] -join '|')" }) -join ', ')"; exit 2
+    }
+    $Cfg[$k] = $v
+  }
+  $Cfg | ConvertTo-Json | Set-Content -Encoding UTF8 $ConfigFile
+  ($Cfg.Keys | ForEach-Object { "$_=$($Cfg[$_])" }) -join ' · '
+  exit 0
+}
+if (-not $Lang) { $Lang = $Cfg.lang }
+if ($Full) { $Report = 'full' }
+if (-not $Report) { $Report = $Cfg.report }
+
+# Escalera de modelos por tipo de tarea. `*` = versión: se elige la más nueva que exista en `agy models`,
+# así un gemini-5-neon-high nuevo se usa sin tocar el script. Se usa el primer escalón disponible.
 # (idea: routing por tipo con fallback — davdittrich/delegate-agy, csalhuaa/agy-delegate, yuting0624)
-$Ladders = @{
-  quick    = 'gemini-4-hydrogen-medium', 'gemini-4-hydrogen-high', 'gemini-4-neon-low'
-  code     = 'gemini-4-neon-high', 'gemini-4-neon-medium', 'gemini-4-carbon-medium', 'gemini-4-hydrogen-high'
-  hard     = 'gemini-4-neon-xhigh', 'gemini-4-neon-high', 'gemini-4-carbon-high'
-  refactor = 'gemini-4-carbon-high', 'gemini-4-neon-high', 'gemini-4-carbon-medium'
-  review   = 'gemini-4-carbon-high', 'gemini-4-neon-high', 'gemini-4-neon-medium'
-  research = 'gemini-4-hydrogen-high', 'gemini-4-neon-medium', 'gemini-4-hydrogen-medium'
-  plan     = 'gemini-pro-orchestrator-neon', 'gemini-4-neon-high'
+$Ladders = [ordered]@{
+  quick    = 'gemini-*-hydrogen-medium', 'gemini-*-hydrogen-high', 'gemini-*-neon-low'
+  code     = 'gemini-*-neon-high', 'gemini-*-neon-medium', 'gemini-*-carbon-medium', 'gemini-*-hydrogen-high'
+  hard     = 'gemini-*-neon-xhigh', 'gemini-*-neon-high', 'gemini-*-carbon-high'
+  refactor = 'gemini-*-carbon-high', 'gemini-*-neon-high', 'gemini-*-carbon-medium'
+  review   = 'gemini-*-carbon-high', 'gemini-*-neon-high', 'gemini-*-neon-medium'
+  research = 'gemini-*-hydrogen-high', 'gemini-*-neon-medium', 'gemini-*-hydrogen-medium'
+  plan     = 'gemini-pro-orchestrator-neon', 'gemini-*-neon-high'
 }
 
 $DefaultAllow = @(
@@ -198,7 +231,7 @@ function ConvertFrom-AgyJson([string]$text) {
 
 function Get-Cached([string]$name, [int]$maxAgeMin, [scriptblock]$producer) {
   $f = Join-Path $Cache $name
-  if ((Test-Path $f) -and ((Get-Date) - (Get-Item $f).LastWriteTime).TotalMinutes -lt $maxAgeMin) {
+  if (-not $script:Refresh -and (Test-Path $f) -and ((Get-Date) - (Get-Item $f).LastWriteTime).TotalMinutes -lt $maxAgeMin) {
     return Get-Content -Raw $f
   }
   $v = & $producer
@@ -214,6 +247,40 @@ function Get-AgyModels {
   }
   if (-not $raw) { return @() }
   @($raw -split "`r?`n" | Where-Object { $_ -match "^\S+\t" } | ForEach-Object { ($_ -split "`t")[0] })
+}
+
+# Primer escalón disponible; `*` toma la versión más nueva (gemini-5-* antes que gemini-4-*).
+function Resolve-Ladder([string]$kind, [string[]]$avail) {
+  foreach ($pat in $Ladders[$kind]) {
+    if ($avail.Count -eq 0) { return ($pat -replace '\*', '4') }
+    $hit = $avail | Where-Object { $_ -like $pat } |
+      Sort-Object { if ($_ -match '^[a-z]+-(\d+(?:\.\d+)?)-') { [double]$Matches[1] } else { 0 } } -Descending |
+      Select-Object -First 1
+    if ($hit) { return $hit }
+  }
+  return ($avail | Where-Object { $_ -like 'gemini-*' } | Select-Object -First 1)
+}
+
+# Catálogo compacto: modelos de agy agrupados por familia + cuota + subagentes de Claude.
+function Get-Catalog([string[]]$avail) {
+  $groups = [ordered]@{}
+  foreach ($m in $avail) {
+    if ($m -match '^(.+)-(low|medium|high|xhigh)$') { $b = $Matches[1]; $e = $Matches[2] } else { $b = $m; $e = '' }
+    if (-not $groups.Contains($b)) { $groups[$b] = [Collections.Generic.List[string]]::new() }
+    if ($e) { $groups[$b].Add($e) }
+  }
+  $fam = $groups.Keys | ForEach-Object { if ($groups[$_].Count) { "$_-{$($groups[$_] -join ',')}" } else { $_ } }
+  $q = if ($SkipQuotaCheck) { $null } else { Get-AgyQuota }
+  $qt = if ($q) {
+    ('gemini', '3p' | ForEach-Object { $g = $_; "${g} " + (('5h', 'weekly' | ForEach-Object { $b = $q["$g-$_"]; if ($b) { "$_ $([math]::Round($b.remaining_fraction*100))%" } }) -join '/') }) -join ' · '
+  } else { 'n/a' }
+  $route = ($Ladders.Keys | ForEach-Object { "$_=$(Resolve-Ladder $_ $avail)" }) -join ' '
+  @(
+    "Antigravity models (agy, live): $($fam -join ' ')"
+    "Quota left: $qt"
+    "-Kind -> model now: $route"
+    'Claude subagents (Agent tool `model`; aliases always map to the newest): haiku, sonnet, opus, fable'
+  ) -join "`n"
 }
 
 # Cuota sin gastar tokens, cache 5 min (idea: liangle902, csalhuaa, GerardoFC8, jacob-bd)
@@ -286,14 +353,38 @@ if ($Stats) {
   exit 0
 }
 
+$agy = Find-Agy
+
+# ---------------------------------------------------------------------------
+# -Models: catálogo vivo · -Hook: política de delegación + catálogo (hook SessionStart de Claude Code)
+# ---------------------------------------------------------------------------
+if ($Models -or $Hook) {
+  if ($Hook -and $Cfg.auto -eq 'off') { exit 0 }
+  $cat = if ($agy) { Get-Catalog (Get-AgyModels) } else { 'Antigravity: agy not installed (run setup.ps1). Use Claude subagents only: haiku, sonnet, opus, fable.' }
+  if ($Models) { $cat; exit 0 }
+  $self = ($PSCommandPath -replace '\\', '/')
+  @"
+[antigravity] Delegation is ON by default: choose the executor yourself; the user does not need to name a model.
+- Trivial (one small edit, a question, one command): do it yourself.
+- Find or read code across many files: Agent tool, Explore, model haiku.
+- Implement a feature or fix, write tests, boilerplate, migrations: antigravity skill, -Kind code (hard = tricky logic, quick = small mechanical edits).
+- Large refactor: -Kind refactor. Second opinion on your changes: -Kind review -Context "git diff". Docs or API research: -Kind research.
+- Architecture, unclear requirements, security-sensitive code, and checking every delegated diff: you.
+- Antigravity out of quota (exit 5) or unavailable: Agent tool with model sonnet (code) or haiku (mechanical).
+- Tell the user in one line who you delegated to. Run: pwsh -NoProfile -File "$self" -WorkDir <abs> -Kind <kind> -Prompt "<brief>" -Verify "<test cmd>"
+- Report is '$($Cfg.report)' (-Report line = one line, full report only on failure). The user can say "no delegues" or run -Set auto=off.
+$cat
+"@
+  exit 0
+}
+
 # ---------------------------------------------------------------------------
 # Validación
 # ---------------------------------------------------------------------------
-$agy = Find-Agy
-if (-not $agy) { Write-Error $T.noAgy; exit 2 }
+if (-not $agy) { Write-Fail $T.noAgy; exit 2 }
 if ($PromptFile) { $Prompt = Get-Content -Raw -Encoding UTF8 $PromptFile }
-if ([string]::IsNullOrWhiteSpace($Prompt)) { Write-Error $T.noPrompt; exit 2 }
-if (-not (Test-Path -PathType Container $WorkDir)) { Write-Error "$($T.noDir): $WorkDir"; exit 2 }
+if ([string]::IsNullOrWhiteSpace($Prompt)) { Write-Fail $T.noPrompt; exit 2 }
+if (-not (Test-Path -PathType Container $WorkDir)) { Write-Fail "$($T.noDir): $WorkDir"; exit 2 }
 $WorkDir = (Resolve-Path $WorkDir).Path
 if ($Kind -in 'review', 'research') { $ReadOnly = $true }
 
@@ -305,12 +396,11 @@ New-Item -ItemType Directory -Force $RunDir | Out-Null
 $available = Get-AgyModels
 if ($Model) {
   if ($available.Count -gt 0 -and $Model -notin $available) {
-    Write-Error "$($T.badModel): $Model. $($T.avail): $(($available | Where-Object { $_ -like 'gemini-4-*' }) -join ', ')"
+    Write-Fail "$($T.badModel): $Model. $($T.avail): $(($available | Where-Object { $_ -like 'gemini-*' }) -join ', ')"
     exit 2
   }
 } else {
-  $Model = $Ladders[$Kind] | Where-Object { $available.Count -eq 0 -or $_ -in $available } | Select-Object -First 1
-  if (-not $Model) { $Model = $available | Where-Object { $_ -like 'gemini-*' } | Select-Object -First 1 }
+  $Model = Resolve-Ladder $Kind $available
   if (-not $Model) { $Model = 'gemini-4-neon-high' }
 }
 
@@ -473,7 +563,9 @@ if ($so) {
   $errText = if ($res.error) { $res.error | ConvertTo-Json -Compress -Depth 5 } else { (($r.Err -split "`r?`n" | Where-Object { $_ } | Select-Object -Last 4) -join ' ') }
   if ($errText) { $out.Add("stderr: $(Write-Truncated $errText 600)") }
 }
-if ($changed | Where-Object { $_ -match '(?i)(^|/)(tests?|__tests__|spec)/|\.(test|spec)\.[a-z]+$|_test\.(py|go)$|(^|/)test_[^/]*\.py$' }) {
+# Solo avisa por tests que ya existían (crear tests nuevos es lo esperado).
+$isNew = { param($p) if ($isGit) { -not $before.ContainsKey($p) -and "$($after[$p])".StartsWith('??') } else { -not $before.ContainsKey($p) } }
+if ($changed | Where-Object { $_ -match '(?i)(^|/)(tests?|__tests__|spec)/|\.(test|spec)\.[a-z]+$|_test\.(py|go)$|(^|/)test_[^/]*\.py$' -and -not (& $isNew $_) }) {
   $out.Add("! $($T.testsTouched)")
 }
 if ($wasDenied) {
@@ -481,9 +573,19 @@ if ($wasDenied) {
   $out.Add("$($T.denied): $d")
 }
 if ($verifyLine) { $out.Add("$($T.verify) [$Verify]: $verifyLine") }
-if ($Full -and $res.response) { $out.Add('---'); $out.Add((Write-Truncated $res.response $MaxChars)) }
+if ($Report -eq 'full' -and $res.response) { $out.Add('---'); $out.Add((Write-Truncated $res.response $MaxChars)) }
 $out.Add("$($T.detail): $RunDir ($($T.fullHint) response.md)")
-$out -join "`n"
+if ($Report -eq 'line' -and $code -eq 0) {
+  # Una sola línea cuando todo salió bien; si algo falla se imprime el informe corto completo.
+  $warn = @($out | Where-Object { $_.TrimStart().StartsWith('!') } | ForEach-Object { $_.Trim() })
+  $parts = @("ANTIGRAVITY OK", $Model, "${secs}s", "$tokens tok", "$($T.files): $(if ($changed) { $changed -join ', ' } else { '-' })")
+  if ($verifyLine) { $parts += "verify $($T.ok)" }
+  $parts += $warn
+  $parts += $RunDir
+  $parts -join ' · '
+} else {
+  $out -join "`n"
+}
 
 # Historial (sin contenido del prompt)
 [ordered]@{ ts = (Get-Date).ToString('o'); model = $Model; kind = $Kind; verdict = $verdict; exit = $code

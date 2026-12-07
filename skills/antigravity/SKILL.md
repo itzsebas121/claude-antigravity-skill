@@ -1,11 +1,13 @@
 ---
 name: antigravity
-description: Delegate coding, review or research to Google Antigravity models (Gemini 4 Neon, Carbon, Hydrogen, Orchestrator) through the `agy` CLI and get back a compact, verified report. Use when the user says "usa Antigravity / Gemini / Neon / Carbon / Hydrogen", "delega a Gemini", "que lo programe Antigravity", "segunda opinión de Gemini", "delegate to agy/Gemini", or wants Claude to orchestrate while another model writes the code.
+description: Delegate coding, review or research to Google Antigravity models (Gemini Neon, Carbon, Hydrogen, Orchestrator) through the `agy` CLI and get back a compact, verified report. Use it on your own, without the user naming a model, for implementation work beyond a trivial edit (features, fixes with tests, boilerplate, refactors, second-opinion reviews, docs research) when the session's [antigravity] routing note says delegation is ON; also whenever the user says "usa Antigravity / Gemini / Neon / Carbon / Hydrogen", "delega", "segunda opinión de Gemini" or "delegate to agy/Gemini".
 ---
 
 # Antigravity: Claude orchestrates, Antigravity models do the work
 
 You plan, delegate through one script, and **verify**. The model never sees this conversation. Reply to the user in their language.
+
+**Pick the executor yourself.** The user should not have to name a model. Follow the `[antigravity]` routing note injected at session start (it carries the live model list and quota); without it, run `agy-delegate.ps1 -Models` once (0 tokens of agy quota). In short: trivial → you; codebase search → Agent tool, Explore, `model: haiku`; implement/test/refactor/review/research → this script with the matching `-Kind`; architecture and checking delegated diffs → you; Antigravity out of quota or missing → Agent tool with `model: sonnet`. Say in one line who you delegated to. If the user says not to delegate, don't.
 
 ## Delegate
 
@@ -15,7 +17,7 @@ pwsh -NoProfile -File "$HOME/.claude/skills/antigravity/agy-delegate.ps1" -WorkD
 
 Timeout per call is 9 min by default (fits the 10-min tool cap); for longer work pass `-TimeoutMin` and run it in the background. Long or quote-heavy briefs: write them to a `.md` file and pass `-PromptFile`.
 
-| `-Kind` | Default model ladder (first available on the plan wins) | Mode |
+| `-Kind` | Default model ladder (newest version on the plan wins, e.g. gemini-5 over gemini-4) | Mode |
 |---|---|---|
 | `quick` | hydrogen-medium → hydrogen-high | edits |
 | `code` (default) | neon-high → neon-medium → carbon-medium | edits |
@@ -25,11 +27,13 @@ Timeout per call is 9 min by default (fits the 10-min tool cap); for longer work
 | `research` | hydrogen-high → neon-medium | read-only |
 | `plan` | orchestrator-neon → neon-high | edits |
 
-Other options: `-Model <id>` (validated against `agy models`), `-Context "git diff"` (runs the command and hands the output to the model as a file: cheap reviews), `-ReadOnly`, `-Continue` (resume this folder's last conversation: only for short fix-ups, it costs about 2x tokens), `-AddAllow "make"` (extra terminal commands), `-Full` (include the model's full answer), `-Lang en`, `-Stats` (success rate and tokens per model).
+`-Models` prints the live catalog (agy models grouped by family, quota left, which model each `-Kind` picks now, Claude subagent aliases); `-Refresh` skips the cache.
+
+Other options: `-Model <id>` (validated against `agy models`), `-Context "git diff"` (runs the command and hands the output to the model as a file: cheap reviews), `-ReadOnly`, `-Continue` (resume this folder's last conversation: only for short fix-ups, it costs about 2x tokens), `-AddAllow "make"` (extra terminal commands), `-Report line|short|full` (line = one line when OK, the short report if anything fails; full adds the model's answer; `-Full` = full), `-Lang en`, `-Stats` (success rate and tokens per model). Saved defaults: `-Set report=line`, `-Set lang=en`, `-Set auto=off` (stops the routing note).
 
 ## Read the result
 
-The script prints ~10 lines: verdict, summary, real vs reported file changes, model's own check, uncertainties, denied commands, your `-Verify` result. Everything else is in the run folder it prints (`response.md`, `prompt.md`, `verify.txt`); open it only if needed.
+With the default `-Report short` the script prints ~10 lines: verdict, summary, real vs reported file changes, model's own check, uncertainties, denied commands, your `-Verify` result. Everything else is in the run folder it prints (`response.md`, `prompt.md`, `verify.txt`); open it only if needed.
 
 | Exit | Verdict | Do |
 |---|---|---|

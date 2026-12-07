@@ -16,7 +16,8 @@ A [Claude Code](https://code.claude.com) skill that delegates work to any Google
 | **Does not trust the model's "done"** | Compares the files it claims to have changed with the real changes, warns when tests were touched, and re-runs your `-Verify` command itself. |
 | **Scoped permissions, no `--dangerously-skip-permissions`** | Per call: a regex of allowed commands with no chaining (`; & \| $ \` < >`), `deny` rules for credential folders (`.ssh`, `.aws`…), a real read-only mode. Your `settings.json` is never modified. |
 | **Recovers lost answers** | In agy one denied command empties the whole answer. The script steers the model away from that and, if it still happens, recovers the report with one extra tool-less turn. |
-| **Picks the model and watches quota** | `-Kind quick/code/hard/refactor/review/research/plan` picks the first model available on your plan. Checks quota before spending (0 tokens) and stops at 0%. |
+| **Delegates on its own** | At every session start Claude gets a routing policy and the live model catalog (Antigravity + Claude Haiku/Sonnet subagents). You ask for the task; Claude decides whether to do it, hand it to Gemini or to a subagent. |
+| **Picks the model and watches quota** | `-Kind quick/code/hard/refactor/review/research/plan` picks the newest model available on your plan (a future Gemini 5 is used automatically). Checks quota before spending (0 tokens) and stops at 0%. |
 | **Native Windows** | PowerShell 7, no WSL or Git Bash. The installer runs from Windows' built-in PowerShell 5.1. |
 
 ## Install
@@ -27,15 +28,19 @@ cd claude-antigravity-skill
 powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
 ```
 
-It checks and offers to install PowerShell 7 (winget), the Antigravity CLI ([Google's official installer](https://antigravity.google/docs/cli/install)) and Git, and opens `agy` so you can sign in with Google. A Google AI plan with the models cannot be installed; the setup shows how many models you have. Options: `-Yes`, `-SkipSetup`, `-Project <path>`, `-InstallClaudeCli`. Tested with agy 1.5.25 on Windows 11.
+It checks and offers to install PowerShell 7 (winget), the Antigravity CLI ([Google's official installer](https://antigravity.google/docs/cli/install)) and Git, and opens `agy` so you can sign in with Google. A Google AI plan with the models cannot be installed; the setup shows how many models you have. Options: `-Yes`, `-SkipSetup`, `-Project <path>`, `-InstallClaudeCli`, `-NoAutoRoute`, `-RemoveAutoRoute`. Tested with agy 1.5.25 on Windows 11.
 
 ## Usage
 
-In a new Claude Code session:
+In a new Claude Code session, just ask for the task; no model names needed:
 
-> Use Antigravity to add email validation to the signup form and verify with `npm test`.
+> Add email validation to the signup form, with tests.
 
-> Ask Gemini for a second opinion on my diff.
+Claude picks the executor and says so in one line. You can still be explicit: *"Ask Gemini for a second opinion on my diff"*.
+
+**Automatic delegation.** The installer adds a `SessionStart` hook to `~/.claude/settings.json` (backup in `settings.json.bak`) that prints ~500 tokens: the routing policy (trivial → Claude; codebase search → Explore subagent on Haiku; implement/test → Antigravity `code`; refactor/review/research → Carbon/Hydrogen; architecture and checking delegated work → Opus; no Antigravity quota → Sonnet subagent) plus the live catalog from `agy models` and quota. Claude subagents use the `haiku`/`sonnet`/`opus` aliases, which always map to the newest version. Show the catalog: `-Models`. Pause: `-Set auto=off`. Remove: `install.ps1 -RemoveAutoRoute`.
+
+**Report level.** `-Report short` (default, ~10 lines), `line` (one line when OK, the short report on any failure), `full` (adds the model's answer). Save it with `-Set report=line`.
 
 Directly:
 
@@ -45,7 +50,7 @@ pwsh -NoProfile -File "$HOME/.claude/skills/antigravity/agy-delegate.ps1" `
   -Prompt "Add slugify() to src/utils.js with tests" -Verify "npm test"
 ```
 
-Main parameters: `-Kind`, `-Model`, `-Verify`, `-Context "git diff"`, `-ReadOnly`, `-Continue`, `-AddAllow`, `-TimeoutMin` (default 9), `-Full`, `-Stats`, `-Lang en`. Full table in the [Spanish README](README.md#uso-directo) and in [`SKILL.md`](skills/antigravity/SKILL.md).
+Main parameters: `-Kind`, `-Model`, `-Verify`, `-Context "git diff"`, `-ReadOnly`, `-Continue`, `-AddAllow`, `-TimeoutMin` (default 9), `-Report line|short|full`, `-Models`, `-Set key=value`, `-Stats`, `-Lang en`. Full table in the [Spanish README](README.md#uso-directo) and in [`SKILL.md`](skills/antigravity/SKILL.md).
 
 Exit codes: `0` OK · `1` error · `2` usage · `3` denied · `4` auth · `5` quota · `6` timeout · `7` model reports partial/blocked · `10` `-Verify` failed.
 

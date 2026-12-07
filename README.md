@@ -32,7 +32,8 @@ Tú ──► Claude Code (orquestador)
 | **No confía en el "listo" del modelo** | Compara los archivos que dice haber cambiado con los cambios reales, avisa si tocó tests y re-ejecuta tu `-Verify` por su cuenta. |
 | **Permisos acotados, sin `--dangerously-skip-permissions`** | Por llamada: regex de comandos permitidos sin encadenar (`; & \| $ \` < >`), `deny` de carpetas de credenciales (`.ssh`, `.aws`…), modo solo lectura real. No toca tu `settings.json`. |
 | **Recupera respuestas perdidas** | En agy, un solo comando denegado vacía la respuesta entera. El script se lo evita al modelo y, si pasa igual, recupera el informe con un turno extra sin herramientas. |
-| **Elige el modelo y cuida la cuota** | `-Kind quick/code/hard/refactor/review/research/plan` elige el primer modelo disponible en tu plan. Revisa la cuota antes de gastar (0 tokens) y se detiene si estás en 0 %. |
+| **Delega sola, sin que nombres modelos** | Al abrir cada sesión, Claude recibe una política de delegación y el catálogo vivo de modelos (Antigravity + subagentes Haiku/Sonnet de Claude). Tú pides la tarea; Claude decide si la hace él, la delega a Gemini o a un subagente. |
+| **Elige el modelo y cuida la cuota** | `-Kind quick/code/hard/refactor/review/research/plan` elige el modelo más nuevo disponible en tu plan (un Gemini 5 se usa solo cuando aparezca). Revisa la cuota antes de gastar (0 tokens) y se detiene si estás en 0 %. |
 | **Windows nativo** | PowerShell 7, sin WSL ni Git Bash. Instalador que funciona desde la PowerShell 5.1 de Windows. |
 | **En español** | Documentación, informe e instrucciones al modelo en español (o inglés con `-Lang en`). |
 
@@ -55,23 +56,48 @@ El instalador revisa e instala lo que falte (te pregunta antes):
 | Git | winget (opcional) |
 | Claude Code | app de escritorio o CLI (`-InstallClaudeCli`) |
 
-Opciones: `-Yes` (sin preguntar), `-SkipSetup` (solo copiar la skill), `-Project <ruta>` (solo para un proyecto). Revisar sin instalar: `setup.ps1 -Check`.
+Opciones: `-Yes` (sin preguntar), `-SkipSetup` (solo copiar la skill), `-Project <ruta>` (solo para un proyecto), `-NoAutoRoute` (sin delegación automática), `-RemoveAutoRoute` (quitarla). Revisar sin instalar: `setup.ps1 -Check`.
 
 Probado con agy 1.5.25 en Windows 11.
 
 ## Uso
 
-En una sesión nueva de Claude Code:
+En una sesión nueva de Claude Code pide la tarea normalmente, sin nombrar modelos:
 
-> Usa Antigravity para agregar validación de email al formulario de registro y verifica con `npm test`.
+> Agrega validación de email al formulario de registro, con tests.
 
-> Pídele a Gemini una segunda opinión sobre mi diff.
+Claude decide quién la hace y te lo dice en una línea ("Delego a Gemini 4 Neon (code)..."), escribe el brief, revisa el informe y el diff, y si algo falla manda la corrección (`-Continue`). También puedes pedirlo explícitamente: *"Pídele a Gemini una segunda opinión sobre mi diff"*.
 
-> Que Hydrogen escriba tests para `src/utils/` mientras Neon arregla el bug del carrito.
+### Delegación automática
 
-Claude escribe el brief, elige el tipo de tarea, revisa el informe y el diff, y si algo falla manda la corrección en la misma conversación (`-Continue`).
+El instalador agrega un hook `SessionStart` a `~/.claude/settings.json` (guarda copia en `settings.json.bak`). Al abrir cada sesión imprime ~500 tokens con la política y el catálogo actual:
 
-### Ejemplo de informe
+| Tarea | Quién la hace |
+|---|---|
+| Edición trivial, una pregunta, un comando | Claude mismo |
+| Buscar o leer código en muchos archivos | Subagente de Claude `Explore` con **Haiku** |
+| Implementar, arreglar con tests, boilerplate | Antigravity `-Kind code` (Neon) · `hard` / `quick` según dificultad |
+| Refactor grande · segunda opinión · investigar docs | Antigravity `refactor` / `review` (Carbon) · `research` (Hydrogen) |
+| Arquitectura, requisitos ambiguos, código sensible, revisar lo delegado | Claude (Opus) |
+| Antigravity sin cuota o no instalado | Subagente de Claude con **Sonnet** |
+
+La lista de modelos sale de `agy models` (caché de 60 min) y los subagentes de Claude usan los alias `haiku`/`sonnet`/`opus`, que siempre apuntan a la versión más nueva. Ver el catálogo: `agy-delegate.ps1 -Models` (`-Refresh` para saltar la caché). Pausar: `-Set auto=off`; reactivar: `-Set auto=on`; quitar el hook: `install.ps1 -RemoveAutoRoute`. Si en una conversación dices "no delegues", Claude no delega.
+
+### Informes: corto, una línea o completo
+
+| `-Report` | Qué imprime |
+|---|---|
+| `short` (defecto) | ~10 líneas, como el ejemplo de abajo |
+| `line` | Una línea si todo salió bien; si algo falla, el informe corto completo |
+| `full` | El corto + la respuesta completa del modelo |
+
+Fíjalo para siempre con `agy-delegate.ps1 -Set report=line`. Ejemplo de `line`:
+
+```
+ANTIGRAVITY OK · gemini-4-hydrogen-medium · 22s · 26402 tok · Archivos: add.js, add.test.js · verify OK · C:\Users\...\runs\20261207-154457-780
+```
+
+### Ejemplo de informe corto
 
 ```
 ANTIGRAVITY · gemini-4-hydrogen-medium · code · 23s · 25034 tok · conv 65c0cf30-…
@@ -79,7 +105,6 @@ VEREDICTO: OK (exit 0)
 Resumen: Created slugify.js ... and slugify.test.js with 5 test cases ...
 Archivos (reales): slugify.js, slugify.test.js
 Verificación del modelo: node --test: 5 tests passed, 0 failed
-! AVISO: modificó archivos de tests, revisa que no haya relajado los tests
 Verificación propia [node --test]: OK · ℹ tests 5 | ℹ pass 5 | ℹ fail 0
 Detalle: ~/.claude/antigravity/runs/20261207-135035-124 (respuesta completa en response.md)
 ```
@@ -104,7 +129,9 @@ pwsh -NoProfile -File "$HOME/.claude/skills/antigravity/agy-delegate.ps1" `
 | `-Continue` | Retoma la última conversación de esa carpeta. Solo para correcciones: cuesta ~2× tokens. |
 | `-AddAllow` / `-AllowCommands` | Agrega comandos permitidos / reemplaza la lista. |
 | `-TimeoutMin` | 9 por defecto, para caber en el límite de 10 min de una herramienta de Claude. |
-| `-Full` | Incluye la respuesta completa del modelo. |
+| `-Report line\|short\|full` | Nivel del informe (`-Full` = `full`). |
+| `-Models` / `-Refresh` | Catálogo vivo: modelos de agy por familia, cuota, modelo que elige cada `-Kind`, subagentes de Claude. |
+| `-Set clave=valor` | Preferencias guardadas: `report=line\|short\|full`, `lang=es\|en`, `auto=on\|off`. |
 | `-Stats` | Tasa de éxito, segundos y tokens promedio por modelo. |
 | `-Lang en` | Informe e instrucciones en inglés. |
 | `-SkipPermissions` | Aprueba todo. No recomendado. |
