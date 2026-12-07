@@ -493,6 +493,7 @@ $isGit = $false
 git -C $WorkDir rev-parse --is-inside-work-tree *> $null
 if ($LASTEXITCODE -eq 0) { $isGit = $true }
 $before = Get-Snapshot $WorkDir $isGit
+$headBefore = if ($isGit) { git -C $WorkDir rev-parse HEAD 2>$null } else { $null }
 $sw = [Diagnostics.Stopwatch]::StartNew()
 
 $r = Invoke-Native $agy (New-AgyArgs $promptArg $Conversation) $WorkDir ($TimeoutMin * 60 + 60)
@@ -520,8 +521,19 @@ $secs = [math]::Round($sw.Elapsed.TotalSeconds)
 if ($cid) { Set-Content -LiteralPath $convFile -Value $cid -NoNewline }
 
 $after = Get-Snapshot $WorkDir $isGit
-$changed = @($after.Keys | Where-Object { $before[$_] -ne $after[$_] }) + @($before.Keys | Where-Object { -not $after.ContainsKey($_) }) |
-  Select-Object -Unique | Sort-Object
+# Cambio real = contenido tocado (mtime), no cambio de estado en git: si el modelo solo hace commit
+# de archivos que ya estaban modificados, no los cuenta como cambiados por él.
+$mtimeNow = { param($p) $f = Join-Path $WorkDir $p; if (Test-Path -LiteralPath $f -PathType Leaf) { (Get-Item -LiteralPath $f).LastWriteTimeUtc.Ticks } else { 0 } }
+$stampOf = { param($v) [long](("$v" -split '\|')[-1]) }
+$candidates = @($before.Keys) + @($after.Keys)
+$headAfter = if ($isGit) { git -C $WorkDir rev-parse HEAD 2>$null } else { $null }
+if ($headBefore -and $headAfter -and $headBefore -ne $headAfter) {
+  # Archivos que el modelo editó y además commiteó: ya no aparecen en `git status`.
+  $candidates += @(git -C $WorkDir -c core.quotepath=false diff --name-only $headBefore $headAfter 2>$null)
+}
+$changed = @(foreach ($k in ($candidates | Where-Object { $_ } | Select-Object -Unique)) {
+    if ($before.ContainsKey($k)) { if ((& $stampOf $before[$k]) -ne (& $mtimeNow $k)) { $k } } else { $k }
+  }) | Sort-Object
 
 # Veredicto (idea: no confiar en exit 0 — yuting0624, jacob-bd, nawatw, letya999)
 $so = $res.structured_output
