@@ -1,74 +1,59 @@
 ---
 name: antigravity
-description: Orchestrate coding work by delegating it to Google Antigravity models (Gemini 4 Neon, Carbon, Hydrogen, Orchestrator, or Claude via Antigravity) through the Antigravity CLI `agy`, then verify the result. Use when the user says "usa Antigravity / Gemini / Neon / Carbon / Hydrogen", "delega a Gemini", "que lo programe Antigravity", "delegate to agy/Gemini", or asks Claude to orchestrate while another agent writes the code.
+description: Delegate coding, review or research to Google Antigravity models (Gemini 4 Neon, Carbon, Hydrogen, Orchestrator) through the `agy` CLI and get back a compact, verified report. Use when the user says "usa Antigravity / Gemini / Neon / Carbon / Hydrogen", "delega a Gemini", "que lo programe Antigravity", "segunda opinión de Gemini", "delegate to agy/Gemini", or wants Claude to orchestrate while another model writes the code.
 ---
 
-# Antigravity: Claude orchestrates, Antigravity models write the code
+# Antigravity: Claude orchestrates, Antigravity models do the work
 
-You (Claude) plan, split the work, delegate the coding to an Antigravity model running headless (`agy -p`), and **verify** the result yourself. The user has already signed in to Antigravity; `agy` uses those cached credentials and the user's Google AI plan quota.
+You plan, delegate through one script, and **verify**. The model never sees this conversation. Reply to the user in their language.
 
-Reply to the user in their language.
+## Delegate
 
-## Setup (first use, or when the script cannot find agy)
+```powershell
+pwsh -NoProfile -File "$HOME/.claude/skills/antigravity/agy-delegate.ps1" -WorkDir "<abs path>" -Kind <kind> -Prompt "<brief>" -Verify "<test cmd>"
+```
 
-Run the requirements check. It works in Windows PowerShell 5.1, so it runs even if `pwsh` 7 is missing:
+Timeout per call is 9 min by default (fits the 10-min tool cap); for longer work pass `-TimeoutMin` and run it in the background. Long or quote-heavy briefs: write them to a `.md` file and pass `-PromptFile`.
+
+| `-Kind` | Default model ladder (first available on the plan wins) | Mode |
+|---|---|---|
+| `quick` | hydrogen-medium → hydrogen-high | edits |
+| `code` (default) | neon-high → neon-medium → carbon-medium | edits |
+| `hard` | neon-xhigh → neon-high → carbon-high | edits |
+| `refactor` | carbon-high → neon-high | edits |
+| `review` | carbon-high → neon-high | read-only |
+| `research` | hydrogen-high → neon-medium | read-only |
+| `plan` | orchestrator-neon → neon-high | edits |
+
+Other options: `-Model <id>` (validated against `agy models`), `-Context "git diff"` (runs the command and hands the output to the model as a file: cheap reviews), `-ReadOnly`, `-Continue` (resume this folder's last conversation: only for short fix-ups, it costs about 2x tokens), `-AddAllow "make"` (extra terminal commands), `-Full` (include the model's full answer), `-Lang en`, `-Stats` (success rate and tokens per model).
+
+## Read the result
+
+The script prints ~10 lines: verdict, summary, real vs reported file changes, model's own check, uncertainties, denied commands, your `-Verify` result. Everything else is in the run folder it prints (`response.md`, `prompt.md`, `verify.txt`); open it only if needed.
+
+| Exit | Verdict | Do |
+|---|---|---|
+| 0 | OK | Read `git diff`, check it matches the request. |
+| 7 | PARTIAL / BLOCKED | Read the uncertainties. Often a command was not allowed: add it with `-AddAllow` if safe, or run it yourself. |
+| 10 | VERIFY_FAILED | Send the failure back with `-Continue` and a precise instruction (max 2 rounds), or fix it yourself. |
+| 3 | DENIED | Same as 7. |
+| 5 | QUOTA | Tell the user the reset time; offer a model from the other group. |
+| 4 | AUTH | The user must run `agy` in a terminal and sign in. |
+| 6 | TIMEOUT | Split the task or raise `-TimeoutMin`; check what was already written. |
+| 1 / 2 | ERROR / usage | Read the stderr line. If agy is missing, see Setup. |
+
+Lines starting with `!` are warnings (unreported changes, test files touched, low quota): act on them.
+
+**Never trust the model's "tests pass".** Your `-Verify` result and the diff are the evidence. If test files changed, check they were not weakened.
+
+## Writing the brief
+
+Goal · relevant files · constraints · definition of done · how to test. One task per call; batch tiny related edits together; keep trivial edits for yourself. Templates and parallel/council patterns: `references/briefs.md`. Model details and quota: `references/models.md`.
+
+## Setup (first use, or exit 2 "agy not found")
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME/.claude/skills/antigravity/setup.ps1" -Check
 ```
 
-- Exit 0: ready.
-- Exit 1: something is missing. Tell the user what, and with their OK run it again with `-Yes -SkipLogin` to install it: PowerShell 7 via winget (Windows may show a UAC prompt the user must accept), Antigravity CLI via Google's official installer (per-user, no admin), Git via winget. Add `-InstallClaudeCli` only if the user wants the Claude Code CLI.
-- Exit 3: Antigravity is installed but not signed in. Sign-in is the user's: open a terminal tab running `agy` (or ask them to run it), they sign in with Google in the browser and close it with Ctrl+C. Never handle their credentials.
-- A Google AI plan with the models cannot be bought from here; if `agy models` lists few or no Gemini models, tell the user.
-
-## Delegate
-
-Run with PowerShell 7 (`pwsh`). Calls can take minutes: use a 600000 ms timeout, or run in the background for long tasks.
-
-```powershell
-pwsh -NoProfile -File "$HOME/.claude/skills/antigravity/agy-delegate.ps1" -WorkDir "<absolute project path>" -Model <model> -Prompt "<task>" -Verify "<test command>"
-```
-
-For long prompts or prompts with many quotes, write the task to a `.md` file first and pass `-PromptFile <path>`.
-
-| Parameter | Use |
-|---|---|
-| `-Model` | Default `gemini-4-neon-high`. See the routing table. |
-| `-Verify "npm test"` | After the model finishes, the script re-runs this command itself and reports the real result (exit code 10 if it fails). Always pass it when the project has tests or a build. |
-| `-Conversation <id>` | Continue the same agy conversation to ask for fixes with context. The id is printed on the "Conversación/Conversation" line. |
-| `-Mode plan` | The model only proposes a plan; no edits. |
-| `-TimeoutMin` | Default 20. |
-| `-AllowCommands` | Terminal commands the model may run without asking (default: node, npm, npx, pnpm, yarn, bun, deno, python, py, pip, pytest, uv, git status/diff/log/show, dotnet, go, cargo, tsc, eslint, prettier, vitest, jest, plus read-only Get-ChildItem, Get-Content, Test-Path, Select-String, ls, dir, cat, type, pwd, tree, findstr…). Passing the parameter replaces the whole list, so include the defaults you still need. Chaining with `; & \| $ \`` is never allowed. Anything else is auto-denied and shows up under stderr. |
-| `-Lang en` | Instructions to the model and report labels in English (default Spanish). |
-| `-SkipPermissions` | Approves EVERYTHING (`--dangerously-skip-permissions`). Only if the user explicitly asks. |
-
-## Choose the model
-
-Model ids change; run `agy models` to see the current list. Typical routing:
-
-| Task | Model |
-|---|---|
-| Small mechanical edits, renames, boilerplate, writing tests for existing code | `gemini-4-hydrogen-medium` / `-high` (fast, cheap) |
-| Normal features and bug fixes | `gemini-4-neon-high` (default) |
-| Hard bugs, tricky algorithms | `gemini-4-neon-xhigh` |
-| Long, multi-file refactors or migrations | `gemini-4-carbon-high` |
-| A large task the model should split into sub-agents itself | `gemini-pro-orchestrator-neon` (or `gemini-pro-orchestrator` / `-argon`) |
-| A second opinion from another family, still on the Antigravity quota | `claude-sonnet-5-5-high`, `claude-opus-5-5-high` |
-
-You may run independent subtasks in parallel (separate `-WorkDir`s or non-overlapping files), each with the model that fits it. Never run two writers on the same files.
-
-## Orchestrator loop
-
-1. Understand the request; decide which parts are code to delegate. Write a self-contained prompt: goal, relevant files, constraints, definition of done, and how to test. The model does **not** see this conversation.
-2. Run the script with `-Verify` when possible. Read: status, the model's response, stderr (denied commands), changes on disk, and the verification result.
-3. **Verify yourself**: read the diff (`git diff`) and check that it matches the request. The model's summary is a claim, not evidence.
-4. If something fails, call again with `-Conversation <id>` and a concrete fix instruction including the error output (2-3 rounds at most). If it still fails, fix it yourself or ask the user.
-5. Report to the user: which model did what, what you verified, and what is pending.
-
-## Troubleshooting
-
-- Empty response + `auto-denied` in stderr: the model needed a command that is not allowed. Add it to `-AllowCommands` if it is safe, or run it yourself.
-- Exit 10: the model says it finished but `-Verify` failed. Read the verification output: it can be the model's fault or the environment's (e.g. on Windows `python` may not be on PATH while `py` is). Fix the command or send the error back with `-Conversation`.
-- Exit 1 with `status: ERROR`: wrong model id (check `agy models`), quota exhausted (`agy usage`), or not signed in (run `agy` once interactively).
-- Logs of every call (response JSON, stderr, settings used, verification output): `~/.claude/antigravity/logs/`.
+Exit 0 ready · 1 missing (with the user's OK rerun with `-Yes -SkipLogin`; PowerShell 7 shows a UAC prompt the user must accept) · 3 not signed in (the user runs `agy` and signs in with Google; never handle their credentials). Troubleshooting: `references/troubleshooting.md`.

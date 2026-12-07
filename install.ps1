@@ -39,7 +39,7 @@ if (-not $SkipSetup) {
 $base = if ($Project) { Join-Path (Resolve-Path $Project).Path '.claude\skills' } else { Join-Path $HOME '.claude\skills' }
 $dest = Join-Path $base 'antigravity'
 New-Item -ItemType Directory -Force $dest | Out-Null
-Copy-Item -Force (Join-Path $src '*') $dest
+Copy-Item -Recurse -Force (Join-Path $src '*') $dest
 Write-Host ''
 Write-Host "Skill instalada en: $dest" -ForegroundColor Cyan
 

@@ -1,0 +1,29 @@
+{
+  "type": "object",
+  "properties": {
+    "status": {
+      "type": "string",
+      "enum": ["done", "partial", "blocked"],
+      "description": "done = everything requested is finished and checked; partial = some parts missing or unverified; blocked = could not do the task"
+    },
+    "summary": {
+      "type": "string",
+      "description": "What you did, 1-4 short sentences"
+    },
+    "files_changed": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Paths relative to the working directory of every file you created, modified or deleted"
+    },
+    "verification": {
+      "type": "string",
+      "description": "Commands you ran to check your work and their result, or 'not run' and why"
+    },
+    "uncertainties": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Assumptions, open questions, anything not done or that the reviewer should double-check"
+    }
+  },
+  "required": ["status", "summary", "files_changed", "verification", "uncertainties"]
+}
