@@ -1,0 +1,11 @@
+{
+  "name": "antigravity",
+  "displayName": "Antigravity",
+  "version": "2.1.0",
+  "description": "Claude orchestrates, Google Antigravity models (Gemini Neon, Carbon, Hydrogen) write the code. Automatic routing between Claude subagents and Antigravity models, live model catalog, compact verified reports.",
+  "author": { "name": "itzsebas121", "url": "https://github.com/itzsebas121" },
+  "homepage": "https://github.com/itzsebas121/claude-antigravity-skill",
+  "repository": "https://github.com/itzsebas121/claude-antigravity-skill",
+  "license": "MIT",
+  "keywords": ["antigravity", "gemini", "agy", "delegation", "orchestration", "windows", "powershell"]
+}

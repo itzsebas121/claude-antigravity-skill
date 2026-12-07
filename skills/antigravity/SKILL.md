@@ -11,8 +11,10 @@ You plan, delegate through one script, and **verify**. The model never sees this
 
 ## Delegate
 
+`<skill dir>` is the folder this SKILL.md is in (the base directory shown when the skill loads): `~/.claude/skills/antigravity` for a manual install, the plugin folder for a plugin install.
+
 ```powershell
-pwsh -NoProfile -File "$HOME/.claude/skills/antigravity/agy-delegate.ps1" -WorkDir "<abs path>" -Kind <kind> -Prompt "<brief>" -Verify "<test cmd>"
+pwsh -NoProfile -File "<skill dir>/agy-delegate.ps1" -WorkDir "<abs path>" -Kind <kind> -Prompt "<brief>" -Verify "<test cmd>"
 ```
 
 Timeout per call is 9 min by default (fits the 10-min tool cap); for longer work pass `-TimeoutMin` and run it in the background. Long or quote-heavy briefs: write them to a `.md` file and pass `-PromptFile`.
@@ -57,7 +59,7 @@ Goal · relevant files · constraints · definition of done · how to test. One 
 ## Setup (first use, or exit 2 "agy not found")
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File "$HOME/.claude/skills/antigravity/setup.ps1" -Check
+powershell -NoProfile -ExecutionPolicy Bypass -File "<skill dir>/setup.ps1" -Check
 ```
 
 Exit 0 ready · 1 missing (with the user's OK rerun with `-Yes -SkipLogin`; PowerShell 7 shows a UAC prompt the user must accept) · 3 not signed in (the user runs `agy` and signs in with Google; never handle their credentials). Troubleshooting: `references/troubleshooting.md`.

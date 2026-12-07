@@ -1,0 +1,16 @@
+{
+  "description": "Antigravity: delegation policy and live model catalog at session start (pause with agy-delegate.ps1 -Set auto=off)",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "pwsh -NoProfile -File \"${CLAUDE_PLUGIN_ROOT}/skills/antigravity/agy-delegate.ps1\" -Hook",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}

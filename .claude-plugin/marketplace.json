@@ -1,0 +1,15 @@
+{
+  "name": "antigravity-skill",
+  "owner": { "name": "itzsebas121", "url": "https://github.com/itzsebas121" },
+  "description": "Delegate work from Claude Code to Google Antigravity models through the agy CLI.",
+  "plugins": [
+    {
+      "name": "antigravity",
+      "source": "./",
+      "description": "Claude orchestrates, Google Antigravity models write the code: automatic routing, live model catalog, verified one-line or short reports.",
+      "version": "2.1.0",
+      "category": "development",
+      "tags": ["antigravity", "gemini", "agy", "delegation"]
+    }
+  ]
+}

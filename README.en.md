@@ -22,6 +22,16 @@ A [Claude Code](https://code.claude.com) skill that delegates work to any Google
 
 ## Install
 
+**Option A: Claude Code plugin (recommended).** In Claude Code:
+
+```
+/plugin install antigravity --marketplace itzsebas121/claude-antigravity-skill
+```
+
+On Claude Code older than 2.1.275: `/plugin marketplace add itzsebas121/claude-antigravity-skill`, then `/plugin install antigravity@antigravity-skill`. The plugin ships the skill and the automatic-delegation hook without touching your `settings.json`. A plugin cannot install programs: the first time it is needed, Claude runs `setup.ps1 -Check` and, with your OK, installs PowerShell 7 and `agy`.
+
+**Option B: script.** Use only one option, or the catalog is injected twice per session.
+
 ```powershell
 git clone https://github.com/itzsebas121/claude-antigravity-skill
 cd claude-antigravity-skill
@@ -38,7 +48,7 @@ In a new Claude Code session, just ask for the task; no model names needed:
 
 Claude picks the executor and says so in one line. You can still be explicit: *"Ask Gemini for a second opinion on my diff"*.
 
-**Automatic delegation.** The installer adds a `SessionStart` hook to `~/.claude/settings.json` (backup in `settings.json.bak`) that prints ~500 tokens: the routing policy (trivial → Claude; codebase search → Explore subagent on Haiku; implement/test → Antigravity `code`; refactor/review/research → Carbon/Hydrogen; architecture and checking delegated work → Opus; no Antigravity quota → Sonnet subagent) plus the live catalog from `agy models` and quota. Claude subagents use the `haiku`/`sonnet`/`opus` aliases, which always map to the newest version. Show the catalog: `-Models`. Pause: `-Set auto=off`. Remove: `install.ps1 -RemoveAutoRoute`.
+**Automatic delegation.** The plugin ships a `SessionStart` hook (the script installer adds it to `~/.claude/settings.json`, backup in `settings.json.bak`) that prints ~500 tokens: the routing policy (trivial → Claude; codebase search → Explore subagent on Haiku; implement/test → Antigravity `code`; refactor/review/research → Carbon/Hydrogen; architecture and checking delegated work → Opus; no Antigravity quota → Sonnet subagent) plus the live catalog from `agy models` and quota. Claude subagents use the `haiku`/`sonnet`/`opus` aliases, which always map to the newest version. Show the catalog: `-Models`. Pause: `-Set auto=off`. Remove: disable the plugin in `/plugin`, or `install.ps1 -RemoveAutoRoute` for the script install.
 
 **Report level.** `-Report short` (default, ~10 lines), `line` (one line when OK, the short report on any failure), `full` (adds the model's answer). Save it with `-Set report=line`.
 

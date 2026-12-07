@@ -39,11 +39,34 @@ Tú ──► Claude Code (orquestador)
 
 ## Instalación
 
+### Opción A: plugin de Claude Code (recomendada)
+
+En Claude Code escribe:
+
+```
+/plugin install antigravity --marketplace itzsebas121/claude-antigravity-skill
+```
+
+En versiones de Claude Code anteriores a la 2.1.275, en dos pasos:
+
+```
+/plugin marketplace add itzsebas121/claude-antigravity-skill
+/plugin install antigravity@antigravity-skill
+```
+
+Desde la terminal: `claude plugin marketplace add itzsebas121/claude-antigravity-skill` y `claude plugin install antigravity@antigravity-skill`.
+
+El plugin trae la skill y la delegación automática (hook `SessionStart`) sin tocar tu `settings.json`. Se activa, desactiva y actualiza desde `/plugin`. Lo que un plugin no puede hacer es instalar programas: la primera vez que haga falta, Claude ejecuta `setup.ps1 -Check` y, con tu permiso, instala PowerShell 7 y `agy` (tabla de abajo). También puedes ejecutarlo tú: `powershell -NoProfile -ExecutionPolicy Bypass -File setup.ps1` desde la carpeta de la skill.
+
+### Opción B: script
+
 ```powershell
 git clone https://github.com/itzsebas121/claude-antigravity-skill
 cd claude-antigravity-skill
 powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1
 ```
+
+Usa solo una de las dos opciones: con ambas, el catálogo se inyectaría dos veces por sesión. Si pasas del script al plugin, primero `install.ps1 -RemoveAutoRoute` y borra `~/.claude/skills/antigravity`.
 
 El instalador revisa e instala lo que falte (te pregunta antes):
 
@@ -70,7 +93,7 @@ Claude decide quién la hace y te lo dice en una línea ("Delego a Gemini 4 Neon
 
 ### Delegación automática
 
-El instalador agrega un hook `SessionStart` a `~/.claude/settings.json` (guarda copia en `settings.json.bak`). Al abrir cada sesión imprime ~500 tokens con la política y el catálogo actual:
+El plugin trae un hook `SessionStart` (con el script, `install.ps1` lo agrega a `~/.claude/settings.json` y guarda copia en `settings.json.bak`). Al abrir cada sesión imprime ~500 tokens con la política y el catálogo actual:
 
 | Tarea | Quién la hace |
 |---|---|
@@ -81,7 +104,7 @@ El instalador agrega un hook `SessionStart` a `~/.claude/settings.json` (guarda 
 | Arquitectura, requisitos ambiguos, código sensible, revisar lo delegado | Claude (Opus) |
 | Antigravity sin cuota o no instalado | Subagente de Claude con **Sonnet** |
 
-La lista de modelos sale de `agy models` (caché de 60 min) y los subagentes de Claude usan los alias `haiku`/`sonnet`/`opus`, que siempre apuntan a la versión más nueva. Ver el catálogo: `agy-delegate.ps1 -Models` (`-Refresh` para saltar la caché). Pausar: `-Set auto=off`; reactivar: `-Set auto=on`; quitar el hook: `install.ps1 -RemoveAutoRoute`. Si en una conversación dices "no delegues", Claude no delega.
+La lista de modelos sale de `agy models` (caché de 60 min) y los subagentes de Claude usan los alias `haiku`/`sonnet`/`opus`, que siempre apuntan a la versión más nueva. Ver el catálogo: `agy-delegate.ps1 -Models` (`-Refresh` para saltar la caché). Pausar: `-Set auto=off`; reactivar: `-Set auto=on`; quitarlo: desactiva el plugin en `/plugin` o, con el script, `install.ps1 -RemoveAutoRoute`. Si en una conversación dices "no delegues", Claude no delega.
 
 ### Informes: corto, una línea o completo
 
